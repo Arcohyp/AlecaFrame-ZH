@@ -4992,8 +4992,142 @@
     "Zephyr Prime Neuroptics Blueprint": "Zephyr Prime 头部神经光元蓝图",
     "Zephyr Prime Systems Blueprint": "Zephyr Prime 系统蓝图",
     "Zephyr Systems Blueprint": "Zephyr 系统蓝图",
-});
-
+  });
+  Object.assign(translations, { /* [ZH-CN-3.0.7-foundry] 铸造厂详情弹窗与网格 */
+    // 详情弹窗：加载与错误
+    "Loading item…": "正在加载物品…",
+    "Loading item details…": "正在加载物品详情…",
+    "Item details couldn't be loaded": "物品详情加载失败",
+    "Try loading this item again": "请尝试重新加载此物品",
+    "Item details": "物品详情",
+    // itemTypeLabel
+    "Equipment": "装备",
+    "Ranged weapon": "远程武器",
+    "Melee weapon": "近战武器",
+    "Companion weapon": "同伴武器",
+    "Mod": "MOD",
+    "Arcane": "赋能",
+    // 弹窗操作按钮
+    "Crafting tree": "铸造树",
+    "Used for crafting": "用于制作",
+    "Close": "关闭",
+    "Trade": "交易",
+    "View sell orders (WTS)": "查看出售订单（WTS）",
+    "Favorite this item": "收藏此物品",
+    "Remove item from favorites": "取消收藏此物品",
+    "Favorite this component": "收藏此部件",
+    "Remove component from favorites": "取消收藏此部件",
+    "Required quantity owned": "所需数量（已持有）",
+    // 持有信息
+    "Owned copies": "持有数量",
+    "Progenitor bonus": "始祖加成",
+    "Could not refresh weapon bonuses": "无法刷新武器加成",
+    "Bonus unavailable": "加成不可用",
+    "Rank": "等级",
+    "Copy": "份",
+    // 部件区
+    "Components": "部件",
+    "Component": "部件",
+    "Item": "物品",
+    "Set": "套装",
+    "owned": "已拥有",
+    "Owned": "已拥有",
+    "Where to find it": "获取途径",
+    "Market prices are unavailable right now": "市场行情暂不可用",
+    "View relic rewards": "查看遗物奖励",
+    "No drop locations are listed for this item.": "此物品暂无掉落地点。",
+    "Sets can be traded with other players. Select a component to see where it drops.": "套装可与其他玩家交易。选择部件以查看掉落地点。",
+    // 属性区标题
+    "Stats & abilities": "属性与技能",
+    "Stats & ranks": "属性与等级",
+    "Item stats": "物品属性",
+    "Passive": "被动",
+    "Polarities": "极性",
+    "Aura polarity": "光环极性",
+    "Stance polarity": "立场极性",
+    // 战甲基础属性
+    "Base health": "基础生命",
+    "Base shields": "基础护盾",
+    "Base armor": "基础护甲",
+    "Base energy": "基础能量",
+    "Sprint speed": "冲刺速度",
+    // 枪械属性
+    "Weapon type": "武器类型",
+    "Trigger": "扳机",
+    "Noise": "噪音",
+    "Magazine / ammo": "弹匣 / 弹药",
+    "Reload time": "装填时间",
+    "Riven disposition": "裂罅适性",
+    "Attack speed": "攻击速度",
+    "Fire rate": "射速",
+    "Range": "范围",
+    "Combo duration": "连击持续时间",
+    "Heavy attack wind-up": "重击蓄力时间",
+    "Blocking angle": "格挡角度",
+    // MOD 属性
+    "Mod type": "MOD类型",
+    "Rarity": "稀有度",
+    "Drain": "消耗",
+    "Extra capacity": "额外容量",
+    "Incarnon": "灵化",
+    "Incarnon Genesis": "灵化之源",
+    "Innate": "固有",
+    "Compatible": "兼容",
+    "Not compatible": "不兼容",
+    // 攻击模式属性
+    "Attack mode": "攻击模式",
+    "Attack type": "攻击类型",
+    "Critical chance": "暴击几率",
+    "Critical multiplier": "暴击倍率",
+    "Status chance": "触发几率",
+    "Damage distribution": "伤害分布",
+    "Last upgrade": "上次升级",
+    "Total from rank 0": "从 0 级累计",
+    "No component or stat details are available for this item": "此物品暂无部件或属性详情",
+    // 铸造厂网格分类
+    "All": "全部",
+    "Warframe": "战甲",
+    "Primary": "主武器",
+    "Secondary": "副武器",
+    "Melee": "近战",
+    "Modular": "模组化",
+    "Arch": "空战",
+    "Companion": "同伴",
+    // 铸造厂裸组件名（数据源不含战甲前缀）
+    "Neuroptics": "头部神经光元",
+    "Chassis": "机体",
+    "Systems": "系统",
+    "Blueprint": "蓝图",
+    "Main Blueprint": "主蓝图",
+    "Prime Blueprint": "Prime 蓝图",
+    "Barrel": "枪管",
+    "Receiver": "枪机",
+    "Stock": "枪托",
+    "Blade": "刀刃",
+    "Hilt": "刀柄",
+    "Pouch": "弹袋",
+    "Head": "锤头",
+    "Grip": "握把",
+    "Link": "连接件",
+    "String": "弓弦",
+    "Upper Limb": "上弓臂",
+    "Lower Limb": "下弓臂",
+    "Guard": "护手",
+    "Rivet": "铆钉",
+    "Handle": "握柄",
+    "Left Gauntlet": "左拳套",
+    "Right Gauntlet": "右拳套",
+    // 扳机类型值
+    "Auto": "全自动",
+    "Semi": "半自动",
+    "Burst": "点射",
+    "Charged Shot": "蓄力射击",
+    // 噪音类型值
+    "Alarming": "警报",
+    "Silent": "静音",
+    // 攻击类型值
+    "Radial Attack": "范围攻击",
+  });
 
   const dynamicRules = [
     [/^(\d+) days?$/i, "$1 天"],
@@ -5010,6 +5144,12 @@
       const quality = translations[tier[0].toUpperCase() + tier.slice(1).toLowerCase()];
       return quality ? `${count} 个${quality}：` : null;
     }],
+    // 铸造厂详情弹窗：Vue 表达式拼接出的持有计数
+    [/^(\d+) \/ (\d+) owned$/i, "已拥有 $1 / $2"],
+    [/^Owned ×([\d,]+)$/i, "已拥有 ×$1"],
+    [/^Copy ([\d,]+), Rank (\d+)$/i, "第 $1 份，等级 $2"],
+    // 掉落地点概率行（含百分比与分数）
+    [/^Rotation ([A-D])$/i, "轮换 $1"],
   ];
   const compoundPartTranslations = {
     "Prime Head": "Prime 锤头",
@@ -5951,7 +6091,8 @@
   function translateTree(root) {
     if (!root) return;
     const element = root.nodeType === Node.ELEMENT_NODE ? root : root.parentElement;
-    if (element?.closest?.("#modalFroundryDetails")) return;
+    // #modalFroundryDetails 已开放翻译：Vue 管理的文本节点通过 nodeValue 原地
+    // 更新（不销毁节点），与网格/库存页同一条路径，价格查询等 API 调用不受影响。
     if (root.nodeType === Node.TEXT_NODE) {
       const parent = root.parentElement;
       if (!parent) return;
@@ -6303,9 +6444,6 @@
       const target = mutation.target.nodeType === Node.ELEMENT_NODE
         ? mutation.target
         : mutation.target.parentElement;
-      if (target?.closest?.("#modalFroundryDetails")) {
-        continue;
-      }
       if (isMarketPanelElement(target)) {
         scheduleMarketTranslation();
         continue;
@@ -6314,7 +6452,6 @@
       if (mutation.type === "characterData") pending.add(mutation.target.parentElement);
       for (const node of mutation.addedNodes ?? []) {
         const parent = node.nodeType === Node.ELEMENT_NODE ? node : node.parentElement;
-        if (parent?.closest?.("#modalFroundryDetails")) continue;
         if (isMarketPanelElement(parent)) {
           scheduleMarketTranslation();
           continue;
