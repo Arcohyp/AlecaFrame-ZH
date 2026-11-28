@@ -1,5 +1,12 @@
 ﻿$ErrorActionPreference = "Stop"
 
+# 尽快隐藏自己的控制台窗口（快捷方式直指本脚本时，闪窗 <0.5 秒消失）。
+# 彻底零闪窗：快捷方式指向 Start-AlecaFrame-ZH-Silent.vbs（wscript 启动，无控制台）。
+Add-Type -Name Win32 -Namespace Native -MemberDefinition @"
+[DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
+"@
+try { [Native.Win32]::ShowWindow([System.Console]::GetConsoleWindow(), 0) | Out-Null } catch {}
+
 $appId = "afmcagbpgggkpdkokjhjkllpegnadmkignlonpjm"
 $overwolfExe = $null
 $launcherExe = $null

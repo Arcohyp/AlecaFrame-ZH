@@ -5,12 +5,19 @@ if (-not (Test-Path -LiteralPath $startScript)) {
     throw "缺少中文启动脚本：$startScript"
 }
 
+# 静默启动包装：wscript 不创建控制台窗口，避免 conhost 一闪
+# （powershell -WindowStyle Hidden 仍会先创建窗口再隐藏，无法完全消除闪窗）
+$silentLauncher = Join-Path $PSScriptRoot "Start-AlecaFrame-ZH-Silent.vbs"
+if (-not (Test-Path -LiteralPath $silentLauncher)) {
+    throw "缺少静默启动包装：$silentLauncher"
+}
+
 $desktop = [Environment]::GetFolderPath("Desktop")
 $shortcutPath = Join-Path $desktop "AlecaFrame-ZH.lnk"
 $shell = New-Object -ComObject WScript.Shell
 $shortcut = $shell.CreateShortcut($shortcutPath)
-$shortcut.TargetPath = "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe"
-$shortcut.Arguments = "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$startScript`""
+$shortcut.TargetPath = "$env:SystemRoot\System32\wscript.exe"
+$shortcut.Arguments = "//nologo `"$silentLauncher`""
 $shortcut.WorkingDirectory = $PSScriptRoot
 $extensionsRoot = Join-Path $env:LOCALAPPDATA `
     "Overwolf\Extensions\afmcagbpgggkpdkokjhjkllpegnadmkignlonpjm"
