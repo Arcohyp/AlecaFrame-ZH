@@ -54,13 +54,20 @@ function Test-PythonPackages {
     if (-not (Test-Path -LiteralPath $pythonExe)) { return $false }
     $versionCheck = @'
 import paddle, paddleocr, numpy, PIL
-assert paddle.__version__ == "2.6.2", paddle.__version__
-assert paddleocr.__version__ == "2.9.1", paddleocr.__version__
-assert numpy.__version__ == "1.26.4", numpy.__version__
-assert PIL.__version__ == "12.3.0", PIL.__version__
+assert paddle.__version__ == '2.6.2', paddle.__version__
+assert paddleocr.__version__ == '2.9.1', paddleocr.__version__
+assert numpy.__version__ == '1.26.4', numpy.__version__
+assert int(PIL.__version__.split('.')[0]) >= 10, PIL.__version__
 '@
-    & $pythonExe -c $versionCheck *> $null
-    return $LASTEXITCODE -eq 0
+    $prevPref = $ErrorActionPreference
+    $ErrorActionPreference = "Continue"
+    try {
+        $versionCheck | & $pythonExe - *> $null
+        return $LASTEXITCODE -eq 0
+    }
+    finally {
+        $ErrorActionPreference = $prevPref
+    }
 }
 
 function Test-PaddleModels {
@@ -128,28 +135,46 @@ function Ensure-PortableNode {
 New-Item -ItemType Directory -Path $toolsRoot,$downloadRoot,$cacheRoot -Force | Out-Null
 $env:PADDLE_HOME = $cacheRoot
 $env:XDG_CACHE_HOME = $cacheRoot
-$env:HOME = $toolsRoot
-$env:USERPROFILE = $toolsRoot
+$env:HOME = $cacheRoot
+$env:USERPROFILE = $cacheRoot
 
 Write-Step "准备便携 Python $pythonVersion"
 Ensure-PortablePython
 
 if (-not (Test-PythonPackages) -or $Force) {
     $getPipPath = Join-Path $downloadRoot "get-pip.py"
-    Get-DownloadFile -Url $getPipUrl -Destination $getPipPath
-    Write-Step "安装 pip（阿里云 PyPI 镜像）"
-    & $pythonExe $getPipPath --no-warn-script-location
-    if ($LASTEXITCODE -ne 0) { throw "pip 安装失败。" }
+    try {
+        Get-DownloadFile -Url $getPipUrl -Destination $getPipPath
+    }
+    catch {
+        Write-Step "阿里云 get-pip.py 下载失败，回退至 bootstrap.pypa.io"
+        Get-DownloadFile -Url "https://bootstrap.pypa.io/get-pip.py" -Destination $getPipPath
+    }
+    $prevPref = $ErrorActionPreference
+    $ErrorActionPreference = "Continue"
+    try {
+        Write-Step "安装 pip（阿里云 PyPI 镜像）"
+        & $pythonExe $getPipPath --no-warn-script-location -i $pypiMirror
+        if ($LASTEXITCODE -ne 0) { throw "pip 安装失败。" }
 
-    Write-Step "安装 PaddlePaddle CPU 2.6.2（Paddle 国内镜像）"
-    & $pythonExe -m pip install --disable-pip-version-check --no-warn-script-location --upgrade `
-        "paddlepaddle==2.6.2" -i $paddleCpuMirror
-    if ($LASTEXITCODE -ne 0) { throw "PaddlePaddle 安装失败。请检查网络或镜像可用性。" }
+        Write-Step "安装 PaddlePaddle CPU 2.6.2（Paddle 国内镜像）"
+        & $pythonExe -m pip install --disable-pip-version-check --no-warn-script-location --upgrade `
+            "paddlepaddle==2.6.2" -i $paddleCpuMirror
+        if ($LASTEXITCODE -ne 0) { throw "PaddlePaddle 安装失败。请检查网络或镜像可用性。" }
 
-    Write-Step "安装 PaddleOCR、NumPy 和 Pillow（阿里云 PyPI 镜像）"
-    & $pythonExe -m pip install --disable-pip-version-check --no-warn-script-location --upgrade `
-        "paddleocr==2.9.1" "numpy==1.26.4" "pillow==12.3.0" -i $pypiMirror
-    if ($LASTEXITCODE -ne 0) { throw "PaddleOCR 依赖安装失败。请检查网络或镜像可用性。" }
+        Write-Step "安装 PaddleOCR、NumPy 和 Pillow（阿里云 PyPI 镜像）"
+        & $pythonExe -m pip install --disable-pip-version-check --no-warn-script-location --upgrade `
+            "paddleocr==2.9.1" "numpy==1.26.4" "pillow==12.3.0" -i $pypiMirror
+        if ($LASTEXITCODE -ne 0) {
+            Write-Step "pillow==12.3.0 不可用，尝试兼容版本 pillow>=10,<13"
+            & $pythonExe -m pip install --disable-pip-version-check --no-warn-script-location --upgrade `
+                "paddleocr==2.9.1" "numpy==1.26.4" "pillow>=10,<13" -i $pypiMirror
+            if ($LASTEXITCODE -ne 0) { throw "PaddleOCR 依赖安装失败。请检查网络或镜像可用性。" }
+        }
+    }
+    finally {
+        $ErrorActionPreference = $prevPref
+    }
 } else {
     Write-Step "Python OCR 依赖及版本已符合要求，跳过安装。"
 }
@@ -161,8 +186,15 @@ if (Test-PaddleModels) {
     Write-Step "PaddleOCR 中文模型已存在且完整，跳过下载。"
 } else {
     Write-Step "PaddleOCR 中文模型缺失，将初始化下载。"
-    & $pythonExe -c "from paddleocr import PaddleOCR; PaddleOCR(lang='ch', use_angle_cls=True, show_log=False, use_mkldnn=False); print('PaddleOCR ready')"
-    if ($LASTEXITCODE -ne 0) { throw "PaddleOCR 模型初始化失败。请保留安装输出并使用兼容性诊断报告反馈。" }
+    $prevPref = $ErrorActionPreference
+    $ErrorActionPreference = "Continue"
+    try {
+        & $pythonExe -c "from paddleocr import PaddleOCR; PaddleOCR(lang='ch', use_angle_cls=True, show_log=False, use_mkldnn=False); print('PaddleOCR ready')"
+        if ($LASTEXITCODE -ne 0) { throw "PaddleOCR 模型初始化失败。请保留安装输出并使用兼容性诊断报告反馈。" }
+    }
+    finally {
+        $ErrorActionPreference = $prevPref
+    }
     if (-not (Test-PaddleModels)) { throw "PaddleOCR 初始化完成后，中文模型文件仍不完整。" }
 }
 
