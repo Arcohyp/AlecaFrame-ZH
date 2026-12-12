@@ -5824,6 +5824,46 @@
     "view subscription options": "查看订阅选项",
     "Ducats from the newly found copies.": "新获得份数的杜卡德总值。",
     "Estimated sell value of the newly found copies. Prices can change.": "新获得份数的预估售价（价格可能波动）。",
+
+    // === 裂罅详情与推荐弹窗 (3.0.7 rivenExplorer/ui.js + rivenDetailsModal.html) ===
+    "Current grade": "当前评级",
+    "Perfect": "极品",
+    "Potential": "有潜力",
+    "Poor": "较差",
+    "Neutral": "一般",
+    "Not graded": "未评级",
+    "Modifiers": "词条属性",
+    "Each bar places this roll between the weakest and strongest possible values. Changing the preview doesn't modify your Riven.": "进度条表示该词条在理论最低与最高数值间的位置；切换预览等级不会改动你的裂罅。",
+    "Recommended attributes": "推荐词条",
+    "Use any one of these positive-attribute combinations for this weapon.": "此武器可使用以下任意一组正面词条搭配。",
+    "Use these recommendations as a guide for this weapon.": "可参考以下推荐词条进行洗练。",
+    "On this Riven": "当前已拥有",
+    "Missing core": "缺少核心",
+    "Missing core attribute": "缺少核心词条",
+    "Core positives": "核心正面词条",
+    "Other positives": "其他正面词条",
+    "Recommended positives": "推荐正面词条",
+    "Include all of these": "建议全部包含",
+    "Fill remaining positive slots from these": "从以下词条中补齐其余正面槽位",
+    "Choose your positive attributes from these": "从以下词条中选择正面词条",
+    "Preferred negatives": "推荐负面词条",
+    "If the Riven has a negative attribute, one of these is preferred": "若裂罅带有负面词条，优先选择以下无害负面",
+    "No recommended positive combination is available for this weapon": "暂无此武器的推荐正面词条组合",
+    "Mastery rank required": "所需段位",
+    "Rerolls": "洗练次数",
+    "Energy drain at the displayed rank": "当前预览等级下的容量消耗",
+    "Similarity to the selected attributes": "与所选词条的相似度",
+    "Listed": "已上架",
+    "Already listed": "已在架",
+    "Recorded trade": "历史成交",
+    "Couldn't load this Riven": "无法加载此裂罅",
+    "Check the listing link or try again": "请检查挂单链接或重试",
+    "No similar listings found": "未找到相似挂单",
+    "No modifier details available": "暂无词条详情",
+    "Unsupported riven": "暂不支持的裂罅",
+    "Some details are unavailable": "部分详情暂不可用",
+    "Unknown Riven": "未知裂罅",
+    "Riven mod": "裂罅 MOD",
   });
   Object.assign(translations, { /* [ZH-CN-3.0.7-abilities] DE 官方简中战甲技能描述兜底 */
     "Tiny drones orbit the Warframe or an ally, and intercept enemy fire.": "释放小型无人机围绕着战甲或队友并拦截敌人的火力。",
@@ -6092,6 +6132,14 @@
       const sep = /[\u3400-\u9fff]$/.test(zhFrame) ? "" : " ";
       return `${zhFrame}${sep}战甲的${zhPart}部件。`;
     }],
+    // 裂罅详情与相似裂罅动态文本
+    [/^MR (\d+|N\/A)$/i, "段位 $1"],
+    [/^Rank (\d+\/\d+|N\/A\/N\/A)$/i, "等级 $1"],
+    [/^([\d.,]+)% match$/i, "$1% 匹配"],
+    [/^Combination (\d+)$/i, "组合 $1"],
+    [/^(\d+), Current$/i, "$1（当前）"],
+    [/^Recommended attribute combination: (.+)$/i, (_, grade) => `推荐词条组合：${translations[grade] || grade}`],
+    [/^Unsupported: (.+)$/i, (_, attr) => `暂不支持：${translateRivenTraitText(attr)}`],
   ];
   const compoundPartTranslations = {
     "Prime Head": "Prime 锤头",
@@ -6128,66 +6176,88 @@
   const displayOnlyItemNameSelector = ".inventoryObject:not(.relicPlanner) .inventoryItemName";
   const chineseMarketSuggestionPrefix = "__alecaframe_zh_market__:";
   const rivenTraitTranslations = [
-    ["Chance to get combo", "额外连击数几率"],
-    ["Chance for extra combo", "额外连击数几率"],
-    ["Crit % on slide", "滑行攻击暴击几率"],
-    ["Heavy attack eff.", "重击效率"],
-    ["Heavy Attack Critical Chance", "重击暴击几率"],
-    ["Heavy Attack Damage", "重击伤害"],
-    ["Heavy Attack Wind Up Speed", "重击蓄力速度"],
     ["Critical Chance for Slide Attack", "滑行攻击暴击几率"],
     ["Additional Combo Count Chance", "额外连击数几率"],
-    ["Status Effect Duration", "状态持续时间"],
-    ["Status Duration", "状态持续时间"],
+    ["Chance to Gain Combo Count", "获得连击数几率"],
+    ["Heavy Attack Critical Chance", "重击暴击几率"],
+    ["Heavy Attack Wind Up Speed", "重击蓄力速度"],
     ["Heavy Attack Efficiency", "重击效率"],
-    ["Combo Duration", "连击持续时间"],
+    ["Heavy attack efficiency", "重击效率"],
     ["Projectile Flight Speed", "射弹飞行速度"],
-    ["Projectile Speed", "射弹速度"],
-    ["Ammo Maximum", "最大弹药量"],
-    ["Magazine Capacity", "弹匣容量"],
-    ["Magazine Size", "弹匣容量"],
-    ["Maximum Ammo", "最大弹药量"],
-    ["Max Ammo", "最大弹药量"],
-    ["Damage to Infested", "对感染者伤害"],
-    ["Damage to Corpus", "对 Corpus 伤害"],
-    ["Damage to Grineer", "对 Grineer 伤害"],
+    ["Fire Rate (x2 for Bows)", "射速（弓类双倍）"],
+    ["Chance for extra combo", "额外连击数几率"],
+    ["Status Effect Duration", "状态持续时间"],
+    ["Chance to get combo", "额外连击数几率"],
+    ["Heavy Attack Damage", "重击伤害"],
     ["Damage to Corrupted", "对堕落者伤害"],
+    ["Damage to Infested", "对感染者伤害"],
+    ["Damage to Sentient", "对 Sentient 伤害"],
+    ["Damage to Techrot", "对科腐者伤害"],
+    ["Damage to Scaldra", "对炽蛇军伤害"],
+    ["Damage to Grineer", "对 Grineer 伤害"],
+    ["Damage to Corpus", "对 Corpus 伤害"],
+    ["Damage to Murmur", "对低语者伤害"],
+    ["Heavy attack eff.", "重击效率"],
+    ["Slam Attack Damage", "震地攻击伤害"],
+    ["Combo Count Chance", "连击数几率"],
+    ["Magazine Capacity", "弹匣容量"],
+    ["Magazine capacity", "弹匣容量"],
+    ["Projectile Speed", "射弹速度"],
+    ["Projectile speed", "射弹速度"],
+    ["Crit % on slide", "滑行攻击暴击几率"],
+    ["Status Duration", "状态持续时间"],
+    ["Status duration", "状态持续时间"],
+    ["Finisher Damage", "处决伤害"],
+    ["Finisher damage", "处决伤害"],
     ["Critical Damage", "暴击伤害"],
+    ["Critical damage", "暴击伤害"],
     ["Critical Chance", "暴击几率"],
-    ["Crit. damage", "暴击伤害"],
-    ["Crit. chance", "暴击几率"],
+    ["Critical chance", "暴击几率"],
+    ["Combo Duration", "连击持续时间"],
+    ["Combo duration", "连击持续时间"],
+    ["Weapon Recoil", "后坐力"],
+    ["Weapon recoil", "后坐力"],
+    ["Magazine Size", "弹匣容量"],
+    ["Magazine size", "弹匣容量"],
+    ["Initial Combo", "初始连击数"],
+    ["Initial combo", "初始连击数"],
     ["Status Chance", "触发几率"],
     ["Status chance", "触发几率"],
-    ["Magazine size", "弹匣容量"],
-    ["Max ammo", "最大弹药量"],
-    ["Finisher Damage", "处决伤害"],
-    ["Melee Damage", "近战伤害"],
-    ["Melee damage", "近战伤害"],
+    ["Punch Through", "穿透"],
+    ["Punch through", "穿透"],
+    ["Reload Speed", "装填速度"],
+    ["Reload speed", "装填速度"],
+    ["Attack Speed", "攻击速度"],
+    ["Attack speed", "攻击速度"],
+    ["Ammo Maximum", "最大弹药量"],
+    ["Ammo maximum", "最大弹药量"],
+    ["Maximum Ammo", "最大弹药量"],
     ["Heavy Attack", "重击"],
     ["Heavy attack", "重击"],
     ["Slide Attack", "滑行攻击"],
     ["Slide attack", "滑行攻击"],
-    ["Combo Count Chance", "连击数几率"],
-    ["Initial Combo", "初始连击数"],
-    ["Attack Speed", "攻击速度"],
-    ["Reload Speed", "装填速度"],
-    ["Reload speed", "装填速度"],
+    ["Melee Damage", "近战伤害"],
+    ["Melee damage", "近战伤害"],
+    ["Crit. damage", "暴击伤害"],
+    ["Crit. chance", "暴击几率"],
+    ["Slam Damage", "震地伤害"],
+    ["Slam damage", "震地伤害"],
+    ["Electricity", "电击"],
+    ["Multishot", "多重射击"],
     ["Fire Rate", "射速"],
     ["Fire rate", "射速"],
-    ["Multishot", "多重射击"],
-    ["Punch Through", "穿透"],
-    ["Punch through", "穿透"],
-    ["Recoil", "后坐力"],
-    ["Electricity", "电击"],
+    ["Max Ammo", "最大弹药量"],
+    ["Max ammo", "最大弹药量"],
     ["Puncture", "穿刺"],
     ["Impact", "冲击"],
+    ["Recoil", "后坐力"],
+    ["Damage", "伤害"],
     ["Slash", "切割"],
     ["Toxin", "毒素"],
+    ["Range", "范围"],
     ["Cold", "冰冻"],
     ["Heat", "火焰"],
     ["Fire", "火焰"],
-    ["Damage", "伤害"],
-    ["Range", "范围"],
     ["Zoom", "瞄准倍率"]
   ];
 
@@ -6791,11 +6861,16 @@
   function translateElement(element) {
     if (!(element instanceof Element)) return;
     if (isMarketPanelElement(element)) return;
-    for (const attribute of ["placeholder", "title", "alt", "aria-label"]) {
+    for (const attribute of ["placeholder", "title", "alt", "aria-label", "data-tippy-content"]) {
       if (element.hasAttribute(attribute)) {
         const current = element.getAttribute(attribute);
         const translated = translateString(current);
-        if (translated !== current) element.setAttribute(attribute, translated);
+        if (translated !== current) {
+          element.setAttribute(attribute, translated);
+          if (attribute === "data-tippy-content" && element._tippy?.setContent) {
+            element._tippy.setContent(translated);
+          }
+        }
       }
     }
   }
@@ -6833,7 +6908,7 @@
 
   function translateRivenTraitNode(node) {
     if (node.nodeType !== Node.TEXT_NODE || !node.parentElement) return;
-    if (!node.parentElement.closest(".rivenTrait, .rivenDetailsStatText, .similarRivenAttr, .goodAttrMandatory, .goodAttrOptional, .badAttrItem, .attrName, .rivenFinderAttrSelectAttr option")) return;
+    if (!node.parentElement.closest(".rivenTrait, .rivenModifier, .rivenAttrName, .rivenStatDescription, .rivenUnsupportedAttributes, .rivenDetailsStatText, .similarRivenAttr, .goodAttrMandatory, .goodAttrOptional, .badAttrItem, .attrName, .rivenFinderAttrSelectAttr option")) return;
     const translated = translateRivenTraitText(node.nodeValue);
     if (translated !== node.nodeValue) node.nodeValue = translated;
   }
@@ -7076,6 +7151,10 @@
         return;
       }
       if (isDisplayOnlyItemName(parent) || /^(SCRIPT|STYLE|NOSCRIPT|CODE|PRE|TEXTAREA)$/i.test(parent.tagName)) return;
+      if (root.nodeValue?.trim() === "Order" && parent.closest(".rivenControl, .rivenListingToolbar")) {
+        root.nodeValue = root.nodeValue.replace("Order", "排序");
+        return;
+      }
       const translated = translateString(root.nodeValue);
       if (translated !== root.nodeValue) root.nodeValue = translated;
       translateRivenTraitNode(root);
@@ -7095,6 +7174,10 @@
       if (node.nodeType === Node.TEXT_NODE) {
         const parent = node.parentElement;
         if (!parent || isMarketPanelElement(parent) || isDisplayOnlyItemName(parent) || /^(SCRIPT|STYLE|NOSCRIPT|CODE|PRE|TEXTAREA)$/i.test(parent.tagName)) continue;
+        if (node.nodeValue?.trim() === "Order" && parent.closest(".rivenControl, .rivenListingToolbar")) {
+          node.nodeValue = node.nodeValue.replace("Order", "排序");
+          continue;
+        }
         const translated = translateString(node.nodeValue);
         if (translated !== node.nodeValue) node.nodeValue = translated;
         translateRivenTraitNode(node);
