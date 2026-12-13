@@ -44,6 +44,9 @@ $targetPages = @(
     "SquadMakingSquad.html",
     "tradeFinishedNotification.html"
 )
+$optionalTargetPages = @(
+    "arbitrationLive.html"
+)
 $scriptTag = '<script src="assets/js/alecaframe-zh-cn.js"></script>'
 $itemTranslationsScriptTag = '<script src="assets/js/alecaframe-zh-cn-items.js"></script>'
 $relicDucatsScriptTag = '<script src="assets/js/alecaframe-zh-cn-relic-ducats.js"></script>'
@@ -168,6 +171,7 @@ function Restore-OfficialFiles {
     $backupRoot = Join-Path $stateRoot "OfficialBackup\$Version"
     $entries = @("_metadata/verified_contents.json", "web/assets/js/relicOverlay/main.js")
     $entries += $targetPages | ForEach-Object { "web/$_" }
+    $optionalEntries = $optionalTargetPages | ForEach-Object { "web/$_" }
 
     $backupComplete = $true
     foreach ($entryName in $entries) {
@@ -182,6 +186,7 @@ function Restore-OfficialFiles {
         Add-Type -AssemblyName System.IO.Compression
         Add-Type -AssemblyName System.IO.Compression.FileSystem
         $archive = [IO.Compression.ZipFile]::OpenRead($opk)
+        $restoredOptionalEntries = New-Object System.Collections.Generic.List[string]
         try {
             foreach ($entryName in $entries) {
                 $entry = $archive.GetEntry($entryName)
@@ -201,12 +206,29 @@ function Restore-OfficialFiles {
                     $input.Dispose()
                 }
             }
+            foreach ($entryName in $optionalEntries) {
+                $entry = $archive.GetEntry($entryName)
+                if (-not $entry) { continue }
+                $target = Join-Path $VersionPath ($entryName.Replace("/", "\"))
+                $targetParent = Split-Path -Parent $target
+                New-Item -ItemType Directory -Path $targetParent -Force | Out-Null
+                $input = $entry.Open()
+                $output = [IO.File]::Create($target)
+                try {
+                    $input.CopyTo($output)
+                }
+                finally {
+                    $output.Dispose()
+                    $input.Dispose()
+                }
+                $restoredOptionalEntries.Add($entryName)
+            }
         }
         finally {
             $archive.Dispose()
         }
 
-        foreach ($entryName in $entries) {
+        foreach ($entryName in ($entries + $restoredOptionalEntries)) {
             $source = Join-Path $VersionPath ($entryName.Replace("/", "\"))
             $backup = Join-Path $backupRoot ($entryName.Replace("/", "\"))
             New-Item -ItemType Directory -Path (Split-Path -Parent $backup) `
@@ -218,6 +240,14 @@ function Restore-OfficialFiles {
     elseif ($backupComplete) {
         foreach ($entryName in $entries) {
             $source = Join-Path $backupRoot ($entryName.Replace("/", "\"))
+            $target = Join-Path $VersionPath ($entryName.Replace("/", "\"))
+            New-Item -ItemType Directory -Path (Split-Path -Parent $target) `
+                -Force | Out-Null
+            Copy-Item -LiteralPath $source -Destination $target -Force
+        }
+        foreach ($entryName in $optionalEntries) {
+            $source = Join-Path $backupRoot ($entryName.Replace("/", "\"))
+            if (-not (Test-Path -LiteralPath $source)) { continue }
             $target = Join-Path $VersionPath ($entryName.Replace("/", "\"))
             New-Item -ItemType Directory -Path (Split-Path -Parent $target) `
                 -Force | Out-Null
@@ -241,6 +271,16 @@ function Restore-OfficialFiles {
                     throw "检测到旧汉化文件，但没有可用的官方备份。请重新安装 AlecaFrame。"
                 }
             }
+            $backup = Join-Path $backupRoot ($entryName.Replace("/", "\"))
+            New-Item -ItemType Directory -Path (Split-Path -Parent $backup) `
+                -Force | Out-Null
+            Copy-Item -LiteralPath $source -Destination $backup -Force
+        }
+        foreach ($entryName in $optionalEntries) {
+            $source = Join-Path $VersionPath ($entryName.Replace("/", "\"))
+            if (-not (Test-Path -LiteralPath $source)) { continue }
+            $content = [IO.File]::ReadAllText($source, [Text.Encoding]::UTF8)
+            if ($content.Contains($scriptTag)) { continue }
             $backup = Join-Path $backupRoot ($entryName.Replace("/", "\"))
             New-Item -ItemType Directory -Path (Split-Path -Parent $backup) `
                 -Force | Out-Null
@@ -276,7 +316,8 @@ function Add-ChineseFiles {
     )
     Assert-AppPath $VersionPath
     $webRoot = Join-Path $VersionPath "web"
-    foreach ($relativePage in $targetPages) {
+    $pagesToPatch = @($targetPages) + @($optionalTargetPages | Where-Object { Test-Path -LiteralPath (Join-Path $webRoot $_) })
+    foreach ($relativePage in $pagesToPatch) {
         $target = Join-Path $webRoot $relativePage
         $content = [IO.File]::ReadAllText($target, [Text.Encoding]::UTF8)
         if (-not $content.Contains($scriptTag)) {
