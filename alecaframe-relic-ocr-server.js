@@ -143,10 +143,11 @@ const normalizedTranslationsPath = path.join(path.dirname(ocrScriptPath), "item-
 const itemSource = fs.readFileSync(translationsPath, "utf8");
 const itemContext = { window: {} };
 vm.runInNewContext(itemSource, itemContext, { filename: translationsPath });
-const normalizedTranslations = JSON.stringify(
+let normalizedTranslations = JSON.stringify(
   Object.entries(itemContext.window.__ALECAFRAME_ZH_CN_ITEMS__)
 );
 const translationEntries = Object.entries(itemContext.window.__ALECAFRAME_ZH_CN_ITEMS__);
+let translationsFileMtimeMs = fs.statSync(translationsPath).mtimeMs;
 
 function normalizeText(value) {
   return String(value || "")
@@ -209,7 +210,7 @@ for (const [english, chinese] of translationEntries) {
 // Paddle can combine adjacent reward-card titles into one long line when
 // their labels align exactly. Keep a longest-first reverse table so one OCR
 // line can yield several card titles without guessing from visual spacing.
-const localizedTitleTokens = localizedNameIndex
+let localizedTitleTokens = localizedNameIndex
   .filter((entry) => entry.normalizedChinese.length >= 4)
   .sort((left, right) => right.normalizedChinese.length - left.normalizedChinese.length);
 
@@ -237,7 +238,7 @@ for (const cacheFile of rivenWeaponCacheFiles) {
     audit("RIVEN_WEAPON_CACHE_SKIPPED", cacheFile + ": " + String(error && error.code || error && error.message || error));
   }
 }
-const rivenWeaponCandidates = [...new Map(
+let rivenWeaponCandidates = [...new Map(
   translationEntries
     .filter(([english]) => rivenWeaponNames.has(english))
     .map(([english, chinese]) => ({ english, chinese: String(chinese || "").trim(), normalizedChinese: normalizeText(chinese) }))
@@ -260,6 +261,65 @@ for (const [english] of translationEntries) {
 }
 
 audit("PADDLE_TRANSLATION_INDEX", `localized=${exactChineseNames.size} english=${normalizedEnglishNames.size}`);
+
+// The dictionary file (alecaframe-zh-cn-items.js) is occasionally updated in
+// place to add missing item names. Reload it when its mtime changes so a long
+// running helper never keeps serving a stale in-memory vocabulary.
+function applyTranslationEntries(entries) {
+  translationEntries.length = 0;
+  for (const entry of entries) translationEntries.push(entry);
+  normalizedTranslations = JSON.stringify(entries);
+  exactChineseNames.clear();
+  localizedNameIndex.length = 0;
+  primeBases.length = 0;
+  localizedEntries.length = 0;
+  normalizedEnglishNames.clear();
+  for (const [english, chinese] of translationEntries) {
+    const normalizedChinese = normalizeText(chinese);
+    if (normalizedChinese.length >= 2 && !exactChineseNames.has(normalizedChinese)) {
+      exactChineseNames.set(normalizedChinese, english);
+      localizedNameIndex.push({ normalizedChinese, english });
+    }
+    if (normalizedChinese.length >= 2) localizedEntries.push({ normalizedChinese, english });
+    if (english.endsWith(" Prime")) primeBases.push({ english, normalizedChinese });
+  }
+  localizedTitleTokens = localizedNameIndex
+    .filter((entry) => entry.normalizedChinese.length >= 4)
+    .sort((left, right) => right.normalizedChinese.length - left.normalizedChinese.length);
+  for (const [english] of translationEntries) {
+    const normalizedEnglish = normalizeText(english);
+    if (normalizedEnglish && !normalizedEnglishNames.has(normalizedEnglish)) {
+      normalizedEnglishNames.set(normalizedEnglish, english);
+    }
+  }
+  rivenWeaponCandidates = [...new Map(
+    translationEntries
+      .filter(([english]) => rivenWeaponNames.has(english))
+      .map(([english, chinese]) => ({ english, chinese: String(chinese || "").trim(), normalizedChinese: normalizeText(chinese) }))
+      .filter((entry) => entry.normalizedChinese.length >= 2)
+      .map((entry) => [entry.normalizedChinese + "\u0000" + entry.english, entry])
+  ).values()]
+    .sort((left, right) => right.normalizedChinese.length - left.normalizedChinese.length);
+}
+
+function maybeReloadTranslations() {
+  try {
+    const stat = fs.statSync(translationsPath);
+    if (!Number.isFinite(stat.mtimeMs) || stat.mtimeMs === translationsFileMtimeMs) return;
+    const source = fs.readFileSync(translationsPath, "utf8");
+    const context = { window: {} };
+    vm.runInNewContext(source, context, { filename: translationsPath });
+    const table = context.window.__ALECAFRAME_ZH_CN_ITEMS__;
+    if (!table || typeof table !== "object") return;
+    translationsFileMtimeMs = stat.mtimeMs;
+    applyTranslationEntries(Object.entries(table));
+    audit("PADDLE_TRANSLATIONS_RELOADED", `localized=${exactChineseNames.size} english=${normalizedEnglishNames.size}`);
+  } catch (error) {
+    // Keep the last known-good vocabulary if a mid-write file is read.
+    translationsFileMtimeMs = NaN;
+    audit("PADDLE_TRANSLATIONS_RELOAD_FAILED", String(error && error.message || error));
+  }
+}
 
 function resolvePaddleTitle(text) {
   const normalized = normalizeText(text);
@@ -537,7 +597,7 @@ function buildRewardCardLanes(titleLanes, candidates, badgeAnchors, imageWidth) 
   // In that case the outermost cards still establish an even grid, while
   // candidate-based centers can wrongly pull a card toward an item-description
   // line below the title. Preserve the actual four-card geometry for crops.
-  if (titleLanes.length === 4) {
+  if (titleLanes.length >= 4) {
     const observedCenters = titleLanes.map((lane) => Number(lane.centerX)).filter(Number.isFinite).sort((a, b) => a - b);
     const first = observedCenters[0];
     const last = observedCenters[observedCenters.length - 1];
@@ -568,6 +628,51 @@ function buildRewardCardLanes(titleLanes, candidates, badgeAnchors, imageWidth) 
     .map((centerX) => ({ centerX, lines: [] }));
 }
 
+// Paddle can merge the wrapped first line of two adjacent cards into a single
+// OCR box when both cards show the same label (for example two copies of
+// "Voruna Prime 头部神").  Such a box looks like one wide lane and breaks the
+// even card geometry.  Detect an exact repeated string and split the box into
+// one synthetic line per copy with proportional horizontal bounds.
+function expandRepeatedTitleLines(titleLines) {
+  const expanded = [];
+  for (const line of titleLines) {
+    const normalized = normalizeText(line.text);
+    let copies = 0;
+    for (const count of [3, 2]) {
+      if (normalized.length < 8 || normalized.length % count !== 0) continue;
+      const unit = normalized.slice(0, normalized.length / count);
+      if (unit && unit.repeat(count) === normalized) {
+        copies = count;
+        break;
+      }
+    }
+    const left = Number(line.left);
+    const right = Number(line.right);
+    const top = Number(line.top);
+    const bottom = Number(line.bottom);
+    if (copies < 2 || ![left, right, top, bottom].every(Number.isFinite) || right <= left) {
+      expanded.push(line);
+      continue;
+    }
+    const unit = normalized.slice(0, normalized.length / copies);
+    const width = right - left;
+    for (let index = 0; index < copies; index += 1) {
+      const partLeft = left + (width * index) / copies;
+      const partRight = left + (width * (index + 1)) / copies;
+      expanded.push({
+        ...line,
+        text: unit,
+        left: partLeft,
+        right: partRight,
+        centerX: (partLeft + partRight) / 2,
+        mergedCopies: copies
+      });
+    }
+    audit("PADDLE_TITLE_LINE_SPLIT", `copies=${copies} text=${line.text} => ${unit}`);
+  }
+  return expanded;
+}
+
 function resolvePaddleRewards(result, imagePath) {
   if (!result || !result.success || !Array.isArray(result.lines)) {
     audit("PADDLE_INCOMPLETE", `invalid=${JSON.stringify(result || {}).slice(0, 220)}`);
@@ -588,11 +693,11 @@ function resolvePaddleRewards(result, imagePath) {
     bottom: Math.round(Number(line.bottom) || 0),
     centerX: Math.round(Number(line.centerX) || 0)
   }))));
-  const titleLines = result.lines
+  const titleLines = expandRepeatedTitleLines(result.lines
     .filter((line) => line && line.confidence >= 0.78 && line.top >= 0)
     // Reward titles sit directly beneath their cards. The following player
     // names are lower on the frame and must not be grouped into a card lane.
-    .filter((line) => line.top >= imageHeight * 0.35 && line.top <= imageHeight * 0.44);
+    .filter((line) => line.top >= imageHeight * 0.35 && line.top <= imageHeight * 0.44));
   audit("PADDLE_REWARD_TITLE_LINES", JSON.stringify(titleLines.map((line) => ({
     text: line.text,
     confidence: Number(line.confidence || 0).toFixed(3),
@@ -1306,6 +1411,7 @@ async function processRefinementScreenshot(imagePath) {
 }
 
 const server = http.createServer((request, response) => {
+  maybeReloadTranslations();
   if (request.method === "OPTIONS") {
     audit("OPTIONS", request.headers.origin || "");
     response.writeHead(204, {
