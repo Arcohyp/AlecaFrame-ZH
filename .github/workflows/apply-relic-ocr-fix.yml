@@ -1,0 +1,30 @@
+name: apply-relic-ocr-fix
+on:
+  push:
+    branches:
+      - fix/relic-ocr-zh
+    paths:
+      - '.ocr-fix/**'
+permissions:
+  contents: write
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Apply relic OCR fixes
+        run: |
+          set -euo pipefail
+          base64 -d .ocr-fix/items.patch.b64 > /tmp/items.patch
+          base64 -d .ocr-fix/server.patch.b64 > /tmp/server.patch
+          git apply --verbose /tmp/items.patch
+          git apply --verbose /tmp/server.patch
+          node --check alecaframe-zh-cn-items.js
+          node --check alecaframe-relic-ocr-server.js
+          wc -l alecaframe-relic-ocr-server.js
+          git rm -rq .ocr-fix .github/workflows/apply-relic-ocr-fix.yml
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "fix(relic-ocr): 补齐遗物奖励词条并修复同名卡标题合并导致的识别失败"
+          git push
